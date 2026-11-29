@@ -1,7 +1,7 @@
-// Pruebas básicas de US28 (T113): confianza en la landing. T114 las completará.
+// Pruebas de aceptación de US28 (T113 / T114): mejoras de confianza y supuestos editables en la landing.
 const { test, expect } = require("@playwright/test");
 
-test.describe("TraceHelp Landing — US28 mejoras de confianza (T113)", () => {
+test.describe("TraceHelp Landing — US28 mejoras de confianza (T113 / T114)", () => {
   test("8. Comparación antes/después del enmascarado PII con texto alternativo", async ({ page }) => {
     await page.goto("index.html");
     const before = page.locator('img[data-pii="antes"]');
@@ -65,5 +65,25 @@ test.describe("TraceHelp Landing — US28 mejoras de confianza (T113)", () => {
     await expect(page.locator("#roi-currency")).toHaveValue("USD");
     expect((await monthly.textContent()).replace(/\D/g, "")).toBe("8000");
     expect(await monthly.textContent()).toBe(baseline);
+  });
+
+  test("11. Comparación PII, FAQ y moneda EUR funcionan en vista móvil sin desbordes", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("index.html");
+
+    await page.locator("summary", { hasText: "Supuestos del cálculo" }).click();
+    await page.selectOption("#roi-currency", "EUR");
+    await expect(page.locator('[data-roi-output="monthlySavings"]')).toContainText("€");
+
+    const faqFirst = page.locator("[data-faq-seguridad] details").first();
+    await faqFirst.locator("summary").click();
+    await expect(faqFirst).toHaveJSProperty("open", true);
+    await expect(page.locator('img[data-pii="antes"]')).toBeVisible();
+    await expect(page.locator('img[data-pii="despues"]')).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(overflow).toBe(false);
   });
 });
